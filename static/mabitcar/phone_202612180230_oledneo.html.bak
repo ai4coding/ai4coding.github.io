@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex">
+<title>마빗카 폰 조종기</title>
+<!--
+  마빗카 폰 조종기 — 핸드폰 크롬에서 열어 블루투스로 마이크로비트(마빗카 펌웨어)에 바로 붙는다. 편집기는 필요 없다.
+  조이스틱 기울기 = 두 바퀴 속도(카드의 「자동차 바퀴 … 속도」 와 같은 명령 — phone-car.js).
+  연결하면 «link 1500» 을 보내고 0.4초마다 빈 줄을 보낸다 → 폰이 끊기거나 화면을 떠나면 차가 1.5초 안에 스스로 선다.
+  🔴 마이크로비트는 블루투스 연결을 하나만 받는다 — 편집기가 블루투스로 붙어 있으면 이 페이지는 못 붙는다(USB 연결은 함께 써도 된다).
+-->
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #1d2433; color: #fff;
+    font-family: -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; user-select: none; -webkit-user-select: none; }
+  body { display: flex; flex-direction: column; align-items: center; padding: 12px; gap: 12px; overscroll-behavior: none; }
+  h1 { font-size: 18px; margin: 4px 0 0; }
+  #status { font-size: 14px; color: #c9d3e6; min-height: 20px; text-align: center; }
+  #status.ok { color: #6ee7a8; } #status.bad { color: #ffb4a2; }
+  button { font: inherit; border: 0; border-radius: 12px; color: #fff; cursor: pointer; }
+  #connect { background: #0fa3bf; padding: 12px 22px; font-size: 16px; }
+  #connect.on { background: #4a5568; }
+  #pad { position: relative; width: min(78vw, 300px); height: min(78vw, 300px); border-radius: 50%;
+    background: radial-gradient(circle, #2c3650 0 60%, #232b3f 61%); border: 3px solid #3d4a68; touch-action: none; }
+  #pad::before, #pad::after { content: ""; position: absolute; background: #3d4a68; }
+  #pad::before { left: 50%; top: 8%; bottom: 8%; width: 2px; transform: translateX(-1px); }
+  #pad::after { top: 50%; left: 8%; right: 8%; height: 2px; transform: translateY(-1px); }
+  #knob { position: absolute; width: 34%; height: 34%; left: 33%; top: 33%; border-radius: 50%;
+    background: #0fa3bf; box-shadow: 0 4px 14px rgba(0,0,0,.4); z-index: 1; pointer-events: none; }
+  #pad.off #knob { background: #5a6478; }
+  .row { display: flex; gap: 12px; width: min(92vw, 340px); }
+  .row button { flex: 1; padding: 16px 0; font-size: 18px; }
+  #stop { background: #e5484d; } #horn { background: #f5a524; color: #1d2433; }
+  .speed { width: min(92vw, 340px); display: flex; align-items: center; gap: 10px; font-size: 15px; }
+  .speed input { flex: 1; } .speed span { white-space: nowrap; } #balVal { font-size: 12px; font-weight: normal; white-space: nowrap; color: #c9d3e6; }
+  #wheels { font-size: 13px; color: #9aa7c0; }
+  #ios { display: none; width: min(92vw, 340px); background: #2c3650; border-radius: 12px; padding: 12px; font-size: 14px; line-height: 1.5; text-align: center; }
+  #ios a, #ios button { display: block; margin: 10px auto 0; padding: 12px; width: 100%; border-radius: 10px; font-size: 15px; text-decoration: none; color: #fff; }
+  #ios a { background: #0a84ff; } #ios button { background: #4a5568; }
+  #help { font-size: 13px; color: #9aa7c0; width: min(92vw, 340px); line-height: 1.5; }
+</style>
+</head>
+<body>
+<h1 id="title">마빗카 폰 조종기</h1>
+<div id="status"></div>
+<div id="ios"><div id="iosText"></div><a id="bluefy" href="https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055" target="_blank" rel="noopener"></a><button id="copy"></button></div>
+<button id="connect"></button>
+<div id="pad" class="off"><div id="knob"></div></div>
+<div id="wheels">L 0 · R 0</div>
+<div class="row"><button id="stop"></button><button id="horn"></button></div>
+<label class="speed"><span id="speedLabel"></span><input id="speed" type="range" min="20" max="100" step="10" value="60"><b id="speedVal">60</b></label>
+<label class="speed"><span id="balLabel"></span><input id="bal" type="range" min="-30" max="30" step="1" value="0"><b id="balVal"></b></label>
+<div id="help"></div>
+<script src="phone-car.js"></script>
+<script>
+(function () {
+    'use strict';
+    var NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+    var LINK_MS = 1500; // 이 시간 동안 아무것도 안 오면 차가 스스로 선다
+    var BEAT_MS = 400;
+    var TICK_MS = 80;
+    var KO = /^ko\b/i.test(navigator.language || '');
+    var T = KO ? {
+        title: '마빗카 폰 조종기', connect: '마빗카에 블루투스로 연결', disconnect: '연결 끊기',
+        stop: '멈춤', horn: '빵빵', speed: '빠르기', bal: '좌우 균형', balHint: '왼 {l} · 오 {r}',
+        idle: '아래 단추를 눌러 내 마이크로비트 이름을 고르세요.',
+        connecting: '연결하는 중…', connected: '연결됐어요 — 조이스틱을 밀어 보세요.',
+        lost: '연결이 끊어졌어요. 다시 연결하세요.', failed: '연결하지 못했어요: ',
+        noBle: '이 브라우저는 블루투스를 쓸 수 없어요. 안드로이드는 크롬에서 여세요.',
+        ios: '아이폰의 크롬·사파리는 블루투스를 쓸 수 없어요. 무료 앱 Bluefy 를 받은 뒤, 아래 «이 주소 복사» 를 눌러 Bluefy 에 붙여 넣으세요.',
+        bluefy: 'App Store 에서 Bluefy 받기', copy: '이 주소 복사', copied: '복사했어요 — Bluefy 주소 칸에 붙여 넣으세요.',
+        oldFw: '대답이 없어요 — 마빗카 카드의 「펌웨어 굽기」로 새 펌웨어를 넣었는지 확인하세요.',
+        help: '조이스틱을 앞으로 밀면 앞으로, 옆으로 밀면 돌아요. 손을 떼면 섭니다. 곧게 안 가고 한쪽으로 휘면 «좌우 균형» 을 휜 쪽으로 조금 옮기세요(오른쪽으로 휘면 오른쪽으로 — 왼쪽 바퀴가 약해져요). 편집기가 블루투스로 붙어 있으면 먼저 끊으세요(USB 연결은 괜찮아요). 화면을 떠나거나 연결이 끊기면 차는 1.5초 안에 섭니다.'
+    } : {
+        title: 'Ma:bit Car Phone Controller', connect: 'Connect to Ma:bit Car (Bluetooth)', disconnect: 'Disconnect',
+        stop: 'Stop', horn: 'Horn', speed: 'Speed', bal: 'Balance', balHint: 'L {l} · R {r}',
+        idle: 'Tap the button below and pick your micro:bit name.',
+        connecting: 'Connecting…', connected: 'Connected — push the joystick.',
+        lost: 'Disconnected. Connect again.', failed: 'Could not connect: ',
+        noBle: 'This browser cannot use Bluetooth. On Android, open this page in Chrome.',
+        ios: 'Chrome and Safari on iPhone cannot use Bluetooth. Get the free Bluefy app, then tap «Copy this address» and paste it into Bluefy.',
+        bluefy: 'Get Bluefy on the App Store', copy: 'Copy this address', copied: 'Copied — paste it into the Bluefy address bar.',
+        oldFw: 'No answer — check that the new firmware is on the board (Ma:bit Car card «flash firmware»).',
+        help: 'Push the joystick forward to drive, sideways to turn. Let go to stop. If the car curves instead of going straight, move «Balance» toward the side it curves to (curving right: slide right — the left wheel gets weaker). If the editor is connected over Bluetooth, disconnect it first (USB is fine). If you leave the page or lose the link, the car stops within 1.5 s.'
+    };
+    var $ = function (id) { return document.getElementById(id); };
+    document.title = T.title; $('title').textContent = T.title;
+    $('stop').textContent = T.stop; $('horn').textContent = T.horn;
+    $('speedLabel').textContent = T.speed; $('help').textContent = T.help;
+    document.documentElement.lang = KO ? 'ko' : 'en';
+
+    var car = PhoneCar.readCar(location.search);
+    var dev = null, rx = null, ack = true, queue = Promise.resolve(), busy = false;
+    var joy = {x: 0, y: 0, held: false};
+    var lastKey = '', lastWrite = 0, heard = false;
+
+    function setStatus (text, cls) { var s = $('status'); s.textContent = text; s.className = cls || ''; }
+    function setButton () { var on = !!rx; $('connect').textContent = on ? T.disconnect : T.connect; $('connect').className = on ? 'on' : ''; $('pad').className = on ? '' : 'off'; }
+
+    function write (text) {
+        if (!rx) return Promise.resolve();
+        var data = new TextEncoder().encode(text);
+        busy = true;
+        queue = queue.then(function () {
+            var p = Promise.resolve();
+            for (var i = 0; i < data.length; i += 20) {
+                (function (piece) {
+                    p = p.then(function () { return ack ? rx.writeValueWithResponse(piece) : rx.writeValueWithoutResponse(piece); });
+                }(data.slice(i, i + 20)));
+            }
+            return p;
+        }).catch(function () {}).then(function () { busy = false; lastWrite = Date.now(); });
+        return queue;
+    }
+    function lines (arr) { return write(arr.join('\n') + '\n'); }
+
+    function wanted () {
+        if (!joy.held) return [0, 0];
+        return PhoneCar.balance(PhoneCar.mix(joy.x, joy.y, Number($('speed').value)), $('bal').value);
+    }
+    function tick () {
+        if (!rx) return;
+        var sp = wanted();
+        $('wheels').textContent = 'L ' + sp[0] + ' · R ' + sp[1];
+        var key = sp.join(',');
+        if (key !== lastKey && !busy) { lastKey = key; lines(PhoneCar.wheels(car, sp[0], sp[1])); return; }
+        if (!busy && Date.now() - lastWrite > BEAT_MS) write('\n');
+    }
+    setInterval(tick, TICK_MS);
+
+    function stopNow () { joy.held = false; joy.x = joy.y = 0; placeKnob(0, 0); if (rx) { lastKey = '0,0'; lines(PhoneCar.wheels(car, 0, 0)); } }
+
+    function onNotify (e) {
+        var t = new TextDecoder().decode(e.target.value);
+        if (/READY|ok/.test(t)) heard = true;
+    }
+    function lost () { rx = null; dev = null; setButton(); setStatus(T.lost, 'bad'); }
+
+    function connect () {
+        if (!navigator.bluetooth) { setStatus(T.noBle, 'bad'); return; }
+        setStatus(T.connecting);
+        navigator.bluetooth.requestDevice({filters: [{namePrefix: 'BBC micro:bit'}], optionalServices: [NUS]})
+            .then(function (d) {
+                dev = d;
+                d.addEventListener('gattserverdisconnected', lost);
+                return d.gatt.connect();
+            })
+            .then(function (server) { return new Promise(function (ok) { setTimeout(ok, 300); }).then(function () { return server.getPrimaryService(NUS); }); })
+            .then(function (svc) { return svc.getCharacteristics(); })
+            .then(function (all) {
+                var find = function (a, b) { for (var i = 0; i < all.length; i++) if (all[i].properties[a] || all[i].properties[b]) return all[i]; return null; };
+                var tx = find('notify', 'indicate'); // 번호로 고르지 않는다 — 마이크로비트는 두 번호가 거꾸로다
+                var w = find('write', 'writeWithoutResponse');
+                if (!tx || !w) throw new Error('UART');
+                rx = w; ack = !!w.properties.write;
+                tx.addEventListener('characteristicvaluechanged', onNotify);
+                return tx.startNotifications();
+            })
+            .then(function () {
+                heard = false; lastKey = '';
+                setButton(); setStatus(T.connected, 'ok');
+                return lines(['HELLO'].concat(PhoneCar.startLines(car, LINK_MS)));
+            })
+            .then(function () { setTimeout(function () { if (rx && !heard) setStatus(T.oldFw, 'bad'); }, 2500); })
+            .catch(function (err) {
+                if (dev && dev.gatt && dev.gatt.connected) dev.gatt.disconnect();
+                rx = null; dev = null; setButton();
+                if (err && err.name === 'NotFoundError') setStatus(T.idle); else setStatus(T.failed + (err && err.message || err), 'bad');
+            });
+    }
+    $('connect').onclick = function () {
+        if (rx && dev) { stopNow(); setTimeout(function () { if (dev && dev.gatt) dev.gatt.disconnect(); }, 150); return; }
+        connect();
+    };
+    $('stop').onclick = stopNow;
+    $('horn').onclick = function () { if (rx) lines(['tone 880 250']); };
+    $('speed').oninput = function () { $('speedVal').textContent = this.value; };
+    // 좌우 균형은 이 폰에 기억한다(차마다 다르면 다시 맞춘다)
+    var BAL_KEY = 'brixelMabitCarBalance';
+    function showBal () { var w = PhoneCar.balance([100, 100], $('bal').value); $('balVal').textContent = T.balHint.replace('{l}', w[0]).replace('{r}', w[1]); }
+    try { var saved = localStorage.getItem(BAL_KEY); if (saved !== null) $('bal').value = saved; } catch (e) {}
+    $('balLabel').textContent = T.bal; showBal();
+    $('bal').oninput = function () { showBal(); try { localStorage.setItem(BAL_KEY, this.value); } catch (e) {} };
+
+    // ── 조이스틱 ──
+    var pad = $('pad'), knob = $('knob'), grab = null;
+    function placeKnob (x, y) { knob.style.transform = 'translate(' + (x * 100) + '%,' + (-y * 100) + '%)'; }
+    function move (e) {
+        var r = pad.getBoundingClientRect();
+        var half = r.width / 2;
+        var x = (e.clientX - r.left - half) / half, y = -(e.clientY - r.top - half) / half;
+        var len = Math.sqrt(x * x + y * y);
+        if (len > 1) { x /= len; y /= len; }
+        joy.x = x; joy.y = y; joy.held = true;
+        placeKnob(x, y);
+    }
+    pad.addEventListener('pointerdown', function (e) { if (!rx) return; grab = e.pointerId; pad.setPointerCapture(grab); move(e); });
+    pad.addEventListener('pointermove', function (e) { if (e.pointerId === grab) move(e); });
+    function release (e) { if (e.pointerId !== grab) return; grab = null; stopNow(); }
+    pad.addEventListener('pointerup', release);
+    pad.addEventListener('pointercancel', release);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) stopNow(); });
+    window.addEventListener('pagehide', stopNow);
+
+    // 아이폰·아이패드(iPadOS 는 맥처럼 보인다)에서 블루투스가 없으면 = 크롬·사파리 → Bluefy 안내. 안드로이드 크롬은 그냥 연결 단추
+    var IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    $('bluefy').textContent = T.bluefy; $('copy').textContent = T.copy; $('iosText').textContent = T.ios;
+    $('copy').onclick = function () {
+        var done = function () { $('iosText').textContent = T.copied; };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(location.href).then(done, function () { window.prompt(T.copy, location.href); });
+        else window.prompt(T.copy, location.href);
+    };
+    setButton();
+    if (navigator.bluetooth) setStatus(T.idle);
+    else if (IOS) { $('ios').style.display = 'block'; $('connect').style.display = 'none'; setStatus(''); }
+    else setStatus(T.noBle, 'bad');
+}());
+</script>
+</body>
+</html>
