@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex">
+<title>Brixel Car</title>
+<!--
+  자동차 폰 조종기 — 핸드폰 크롬에서 열어 블루투스로 마이크로비트(마빗카) 또는 ESP32(ESP Car — 주소 b=esp)에 바로 붙는다. 편집기는 필요 없다.
+  조이스틱 기울기 = 두 바퀴 속도(카드의 「자동차 바퀴 … 속도」 와 같은 명령 — phone-car.js).
+  연결하면 «link 1500» 을 보내고 0.4초마다 빈 줄을 보낸다 → 폰이 끊기거나 화면을 떠나면 차가 1.5초 안에 스스로 선다.
+  🔴 두 보드 모두 블루투스 연결을 하나만 받는다 — 편집기가 블루투스로 붙어 있으면 이 페이지는 못 붙는다(USB 연결은 함께 써도 된다).
+-->
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #1d2433; color: #fff;
+    font-family: -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; user-select: none; -webkit-user-select: none; }
+  body { display: flex; flex-direction: column; align-items: center; gap: 12px; overscroll-behavior: none;
+    padding: 12px max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left)); }
+  #top { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+  #main, #drive, #side { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .box { width: min(92vw, 340px); background: #2c3650; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .boxHead { display: flex; align-items: center; justify-content: space-between; font-size: 15px; }
+  .line { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .line input[type=text] { flex: 1; min-width: 72px; width: 0; font: inherit; font-size: 16px; padding: 9px 10px; border-radius: 10px; border: 1px solid #3d4a68; background: #1d2433; color: #fff; user-select: text; -webkit-user-select: text; }
+  .line input[type=color] { width: 56px; height: 40px; border: 0; padding: 0; background: none; border-radius: 10px; }
+  button.small { padding: 10px 12px; font-size: 15px; background: #4a5568; }
+  button.small.go { background: #0fa3bf; }
+  select { font: inherit; font-size: 13px; background: #1d2433; color: #fff; border: 1px solid #3d4a68; border-radius: 8px; padding: 3px 6px; }
+  .hint { font-size: 12px; color: #9aa7c0; }
+  h1 { font-size: 18px; margin: 4px 0 0; }
+  #status { font-size: 14px; color: #c9d3e6; min-height: 20px; text-align: center; }
+  #status.ok { color: #6ee7a8; } #status.bad { color: #ffb4a2; }
+  html:lang(ko) button { word-break: keep-all; }
+  button { unicode-bidi: plaintext; font: inherit; border: 0; border-radius: 12px; color: #fff; cursor: pointer; }
+  #connect { background: #0fa3bf; padding: 12px 22px; font-size: 16px; }
+  #connect.on { background: #4a5568; }
+  #pad { position: relative; width: min(78vw, 300px); height: min(78vw, 300px); border-radius: 50%;
+    background: radial-gradient(circle, #2c3650 0 60%, #232b3f 61%); border: 3px solid #3d4a68; touch-action: none; }
+  #pad::before, #pad::after { content: ""; position: absolute; background: #3d4a68; }
+  #pad::before { left: 50%; top: 8%; bottom: 8%; width: 2px; transform: translateX(-1px); }
+  #pad::after { top: 50%; left: 8%; right: 8%; height: 2px; transform: translateY(-1px); }
+  #knob { position: absolute; width: 34%; height: 34%; left: 33%; top: 33%; border-radius: 50%;
+    background: #0fa3bf; box-shadow: 0 4px 14px rgba(0,0,0,.4); z-index: 1; pointer-events: none; }
+  #pad.off #knob { background: #5a6478; }
+  .row { display: flex; gap: 12px; width: min(92vw, 340px); }
+  .row button { flex: 1; padding: 16px 0; font-size: 18px; }
+  #stop { background: #e5484d; } #horn { background: #f5a524; color: #1d2433; }
+  .speed { width: min(92vw, 340px); display: flex; align-items: center; gap: 10px; font-size: 15px; }
+  .speed input { flex: 1; min-width: 80px; width: 0; } .speed span { white-space: nowrap; } #balVal { font-size: 12px; font-weight: normal; white-space: nowrap; color: #c9d3e6; }
+  #wheels { font-size: 13px; color: #9aa7c0; }
+  #ios { display: none; width: min(92vw, 340px); background: #2c3650; border-radius: 12px; padding: 12px; font-size: 14px; line-height: 1.5; text-align: center; }
+  #ios a, #ios button { display: block; margin: 10px auto 0; padding: 12px; width: 100%; border-radius: 10px; font-size: 15px; text-decoration: none; color: #fff; }
+  #ios a { background: #0a84ff; } #ios button { background: #4a5568; }
+  #help { font-size: 13px; color: #9aa7c0; width: min(92vw, 340px); line-height: 1.5; }
+  /* 편집 화면 — 「편집」 을 눌러야 열린다 */
+  #titleRow { display: flex; align-items: center; justify-content: center; gap: 10px; }
+  #edit { padding: 6px 12px; font-size: 13px; background: #33405c; border-radius: 9px; }
+  #mine { display: none; flex-wrap: wrap; } #mine.on { display: flex; }
+  #mine button { flex: 1 1 40%; padding: 14px 4px; font-size: 16px; background: #3a6ea5; overflow-wrap: anywhere; }
+  #editor { position: fixed; inset: 0; z-index: 10; background: #1d2433; display: none; flex-direction: column; }
+  #editor.on { display: flex; }
+  #edBar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; background: #2c3650; }
+  #edBar b { flex: 1; font-size: 16px; } #edBar button { padding: 9px 14px; font-size: 14px; background: #4a5568; } #edBar #edDone { background: #0fa3bf; }
+  #edBody { flex: 1; overflow-y: auto; padding: 10px max(14px, env(safe-area-inset-right)) 40px max(14px, env(safe-area-inset-left));
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; align-items: start; align-content: start; }
+  #edBody > .hint { grid-column: 1 / -1; }
+  .card { background: #2c3650; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 9px; font-size: 14px; }
+  .card h2 { margin: 0; font-size: 15px; } .card .hint { line-height: 1.45; }
+  .field { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .field span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .field input, .field select { font: inherit; font-size: 16px; width: 50%; min-width: 0; padding: 8px 9px; border-radius: 9px; border: 1px solid #3d4a68;
+    background: #1d2433; color: #fff; user-select: text; -webkit-user-select: text; }
+  .field input[type=checkbox] { width: 24px; height: 24px; flex: none; }
+  .card > button { align-self: flex-end; }
+  /* 옆으로 눕히면 = 왼쪽 조이스틱, 오른쪽 단추 — 한 화면에 다 들어오게(굴리지 않아도). 높이는 JS 가 잰 --h(브라우저 막대를 뺀 실제 높이)
+     폰의 화면 회전 잠금이 꺼져 있어야 돈다 */
+  @media (orientation: landscape) {
+    html, body { height: var(--h, 100vh); overflow: hidden; }
+    body { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+      grid-template-areas: "drive top" "drive side"; align-items: start; gap: 6px 16px; padding-top: 6px; padding-bottom: 6px; }
+    #main { display: contents; }
+    #top { grid-area: top; flex-direction: row; justify-content: space-between; gap: 8px; }
+    #ios { grid-column: 1 / -1; }
+    #titleRow { order: 3; flex: none; } #edit { padding: 7px 10px; }
+    #mine button { flex-basis: 28%; padding: 8px 4px; font-size: 15px; }
+    h1, #help, .hint#oledHint { display: none; }
+    #status { font-size: 13px; min-height: 0; text-align: start; flex: 1; min-width: 0; line-height: 1.25; }
+    #connect { padding: 7px 12px; font-size: 14px; max-width: 58%; }
+    #drive { grid-area: drive; align-self: center; gap: 4px; }
+    #pad { width: min(calc(var(--h, 100vh) - 40px), 44vw); height: min(calc(var(--h, 100vh) - 40px), 44vw); }
+    #wheels { font-size: 11px; }
+    #side { grid-area: side; width: 100%; max-height: 100%; overflow-y: auto; gap: 6px; align-items: stretch; }
+    #side .row, #side .speed, #side .box { width: 100%; }
+    #side .row button { padding: clamp(8px, calc(var(--h, 100vh) * 0.05), 16px) 0; font-size: 17px; }
+    .speed { font-size: 14px; }
+    .box { flex-flow: row wrap; align-items: center; padding: 6px 8px; gap: 4px 8px; } /* 제목이 길면 단추 줄이 아래로 */
+    .boxHead { gap: 6px; font-size: 13px; flex: none; }
+    .line { flex: 1 1 210px; min-width: 0; gap: 6px; }
+    #neoBox .line { flex-basis: 150px; }
+    .line input[type=text] { padding: 6px 8px; font-size: 15px; }
+    .line input[type=color] { width: 44px; height: 32px; }
+    button.small { padding: 7px 8px; font-size: 14px; }
+  }
+</style>
+</head>
+<body>
+<header id="top">
+  <div id="titleRow"><h1 id="title" dir="auto"></h1><button id="edit"></button></div>
+  <div id="status" dir="auto"></div>
+  <button id="connect"></button>
+</header>
+<div id="ios"><div id="iosText" dir="auto"></div><a id="bluefy" href="https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055" target="_blank" rel="noopener"></a><button id="copy"></button></div>
+<main id="main">
+  <section id="drive">
+    <div id="pad" class="off"><div id="knob"></div></div>
+    <div id="wheels"></div>
+  </section>
+  <section id="side">
+    <div class="row"><button id="stop"></button><button id="horn"></button></div>
+    <div class="row" id="mine"></div>
+    <label class="speed"><span id="speedLabel" dir="auto"></span><input id="speed" type="range" min="20" max="100" step="10" value="60"><b id="speedVal">60</b></label>
+    <label class="speed"><span id="balLabel" dir="auto"></span><input id="bal" type="range" min="-30" max="30" step="1" value="0"><b id="balVal"></b></label>
+    <div class="box" id="oledBox">
+      <div class="boxHead"><b id="oledLabel" dir="auto"></b><select id="oledType"><option value="0.96">0.96"</option><option value="1.3">1.3"</option></select></div>
+      <div class="line"><input id="oledText" type="text" dir="auto" maxlength="32" autocomplete="off"><button id="oledSend" class="small go"></button><button id="oledClear" class="small"></button></div>
+      <div class="hint" id="oledHint" dir="auto"></div>
+    </div>
+    <div class="box" id="neoBox">
+      <div class="boxHead"><b id="neoLabel" dir="auto"></b><span class="hint" id="neoPinText" dir="auto"></span></div>
+      <div class="line"><input id="neoColor" type="color" value="#00ff00"><button id="neoOn" class="small go"></button><button id="neoOff" class="small"></button></div>
+    </div>
+    <div id="help" dir="auto"></div>
+  </section>
+</main>
+<section id="editor">
+  <div id="edBar"><b id="edTitle" dir="auto"></b><button id="edReset"></button><button id="edDone"></button></div>
+  <div id="edBody"></div>
+</section>
+<script src="phone-car.js"></script>
+<script src="phone-lang.js"></script>
+<script>
+// 글은 phone-lang.js 의 사전(한국어·영어)과 l10n/<언어>.json 에서 온다 — 여기에 화면 글을 직접 적지 말 것
+PhoneLang.load(location.search, function (T, lang) {
+    'use strict';
+    var NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+    var LINK_MS = 1500; // 이 시간 동안 아무것도 안 오면 차가 스스로 선다
+    var BEAT_MS = 400;
+    var TICK_MS = 80;
+    var $ = function (id) { return document.getElementById(id); };
+    var base = PhoneCar.readCar(location.search), esp = base.board === 'esp', board = PhoneCar.BOARDS[base.board];
+    var STORE = esp ? 'brixelEspCar' : 'brixelMabitCar'; // 이 폰에 적어 두는 이름의 앞머리 — 두 차의 값이 섞이지 않게
+    T = PhoneLang.forBoard(T, base.board);
+    document.title = T.title; $('title').textContent = T.title;
+    $('stop').textContent = T.stop;
+    $('speedLabel').textContent = T.speed; $('help').textContent = T.help;
+    document.documentElement.lang = lang;
+
+    // 가로 화면 높이 = 브라우저 막대를 뺀 실제 높이(앱 브라우저는 100vh 가 막대까지 넣어 위아래가 잘렸다)
+    function fitHeight () { document.documentElement.style.setProperty('--h', window.innerHeight + 'px'); }
+    fitHeight();
+    window.addEventListener('resize', fitHeight);
+    window.addEventListener('orientationchange', function () { setTimeout(fitHeight, 300); });
+    // 「편집」 에서 바꾼 값 — 이 폰에만 저장한다
+    var EDIT_KEY = STORE + 'Edit';
+    var edit, car;
+    function useEdit (raw) { edit = PhoneCar.cleanEdit(raw, location.search); car = PhoneCar.editCar(base, edit); }
+    (function () { var raw = null; try { raw = JSON.parse(localStorage.getItem(EDIT_KEY)); } catch (e) {} useEdit(raw); }());
+    var oledReady = false, neoReady = false;
+    var dev = null, rx = null, ack = true, queue = Promise.resolve(), busy = false;
+    var joy = {x: 0, y: 0, held: false};
+    var lastKey = '', lastWrite = 0, heard = false, lastArrow = '';
+
+    function setStatus (text, cls) { var s = $('status'); s.textContent = text; s.className = cls || ''; }
+    function setButton () { var on = !!rx; $('connect').textContent = on ? T.disconnect : T.connect; $('connect').className = on ? 'on' : ''; $('pad').className = on ? '' : 'off'; }
+
+    function write (text) {
+        if (!rx) return Promise.resolve();
+        var data = new TextEncoder().encode(text);
+        busy = true;
+        queue = queue.then(function () {
+            var p = Promise.resolve();
+            for (var i = 0; i < data.length; i += 20) {
+                (function (piece) {
+                    p = p.then(function () { return ack ? rx.writeValueWithResponse(piece) : rx.writeValueWithoutResponse(piece); });
+                }(data.slice(i, i + 20)));
+            }
+            return p;
+        }).catch(function () {}).then(function () { busy = false; lastWrite = Date.now(); });
+        return queue;
+    }
+    function lines (arr) { return write(arr.join('\n') + '\n'); }
+
+    // 오른쪽부터 쓰는 언어에서도 왼쪽 바퀴 값이 왼쪽에 — 반쪽마다 따로 묶는다(FSI … PDI)
+    function sides (sp) {
+        return T.balHint.split(' · ').map(function (half) { return '\u2068' + half + '\u2069'; }).join(' · ')
+            .replace('{l}', sp[0]).replace('{r}', sp[1]);
+    }
+    function showWheels (sp) { $('wheels').textContent = sides(sp); }
+    showWheels([0, 0]);
+    function wanted () {
+        if (!joy.held) return [0, 0];
+        var j = PhoneCar.shape(joy.x, joy.y, edit.joy);
+        return PhoneCar.balance(PhoneCar.mix(j[0], j[1], Number($('speed').value)), $('bal').value);
+    }
+    // 지금 보낼 것 — [같은지 견줄 글, 보낼 줄들]. 「내가 정한 글자」 면 가리키는 쪽의 글자 하나
+    function order () {
+        if (edit.joy.mode === 'text') {
+            var way = joy.held ? PhoneCar.stickWay(joy.x, joy.y, edit.joy) : 'stop';
+            return [way, PhoneCar.sayLines(edit.joy.say[way]), way];
+        }
+        var sp = wanted();
+        return [sp.join(','), PhoneCar.wheels(car, sp[0], sp[1]).concat(arrowIfNew(sp)), sides(sp)];
+    }
+    function tick () {
+        if (!rx) return;
+        var now = order();
+        $('wheels').textContent = edit.joy.mode === 'text' ? edit.joy.say[now[2]] : now[2];
+        if (now[0] !== lastKey && !busy) { lastKey = now[0]; markArrow(); if (now[1].length) lines(now[1]); return; }
+        if (!busy && Date.now() - lastWrite > BEAT_MS) write('\n');
+    }
+    setInterval(tick, TICK_MS);
+
+    // 마이크로비트 LED 에 가는 쪽 화살표 — 바뀔 때만(멈추면 지움)
+    var nextArrow = '';
+    function arrowIfNew (sp) { if (!board.arrows) return []; nextArrow = PhoneCar.heading(sp[0], sp[1]); return nextArrow === lastArrow ? [] : [PhoneCar.arrowLine(nextArrow)]; }
+    function markArrow () { if (nextArrow) lastArrow = nextArrow; }
+    function stopNow () { joy.held = false; joy.x = joy.y = 0; placeKnob(0, 0); if (rx) { var o = order(); lastKey = o[0]; markArrow(); if (o[1].length) lines(o[1]); } }
+
+    function onNotify (e) {
+        var t = new TextDecoder().decode(e.target.value);
+        if (/READY|ok/.test(t)) heard = true;
+    }
+    function lost () { rx = null; dev = null; setButton(); setStatus(T.lost, 'bad'); }
+
+    function connect () {
+        if (!navigator.bluetooth) { setStatus(T.noBle, 'bad'); return; }
+        setStatus(T.connecting);
+        navigator.bluetooth.requestDevice({filters: esp ? [{services: [NUS]}, {namePrefix: 'BrixelCar'}] : [{namePrefix: 'BBC micro:bit'}], optionalServices: [NUS]})
+            .then(function (d) {
+                dev = d;
+                d.addEventListener('gattserverdisconnected', lost);
+                return d.gatt.connect();
+            })
+            .then(function (server) { return new Promise(function (ok) { setTimeout(ok, 300); }).then(function () { return server.getPrimaryService(NUS); }); })
+            .then(function (svc) { return svc.getCharacteristics(); })
+            .then(function (all) {
+                var find = function (a, b) { for (var i = 0; i < all.length; i++) if (all[i].properties[a] || all[i].properties[b]) return all[i]; return null; };
+                var tx = find('notify', 'indicate'); // 번호로 고르지 않는다 — 마이크로비트는 두 번호가 거꾸로다
+                var w = find('write', 'writeWithoutResponse');
+                if (!tx || !w) throw new Error('UART');
+                rx = w; ack = !!w.properties.write;
+                tx.addEventListener('characteristicvaluechanged', onNotify);
+                return tx.startNotifications();
+            })
+            .then(function () {
+                heard = false; lastKey = ''; lastArrow = ''; nextArrow = ''; oledReady = false; neoReady = false;
+                setButton(); setStatus(T.connected, 'ok');
+                return lines(['HELLO'].concat(PhoneCar.startLines(car, LINK_MS)));
+            })
+            .then(function () { setTimeout(function () { if (rx && !heard && edit.joy.mode === 'car') setStatus(T.oldFw, 'bad'); }, 2500); })
+            .catch(function (err) {
+                if (dev && dev.gatt && dev.gatt.connected) dev.gatt.disconnect();
+                rx = null; dev = null; setButton();
+                if (err && err.name === 'NotFoundError') setStatus(T.idle); else setStatus(T.failed + (err && err.message || err), 'bad');
+            });
+    }
+    $('connect').onclick = function () {
+        if (rx && dev) { stopNow(); setTimeout(function () { if (dev && dev.gatt) dev.gatt.disconnect(); }, 150); return; }
+        connect();
+    };
+    $('stop').onclick = stopNow;
+    // 단추 1 = 빵빵, 2~5 = 이름을 적은 것만 보인다
+    function press (b) { if (!linked()) return; var out = PhoneCar.buttonLines(b); if (out.length) lines(out); }
+    function showButtons () {
+        $('horn').textContent = edit.btn[0].name || T.horn;
+        $('mine').textContent = '';
+        edit.btn.slice(1).forEach(function (b) {
+            if (!b.name.trim()) return;
+            var el = document.createElement('button');
+            el.textContent = b.name; el.onclick = function () { press(b); };
+            $('mine').appendChild(el);
+        });
+        $('mine').classList.toggle('on', !!$('mine').firstChild);
+    }
+    $('horn').onclick = function () { press(edit.btn[0]); };
+    showButtons();
+    $('speed').oninput = function () { $('speedVal').textContent = this.value; };
+    // 좌우 균형은 이 폰에 기억한다(차마다 다르면 다시 맞춘다)
+    var BAL_KEY = STORE + 'Balance';
+    function showBal () { $('balVal').textContent = sides(PhoneCar.balance([100, 100], $('bal').value)); }
+    try { var saved = localStorage.getItem(BAL_KEY); if (saved !== null) $('bal').value = saved; } catch (e) {}
+    $('balLabel').textContent = T.bal; showBal();
+    $('bal').oninput = function () { showBal(); try { localStorage.setItem(BAL_KEY, this.value); } catch (e) {} };
+
+    // ── OLED 큰 글씨 · 네오픽셀 — 처음 쓸 때 한 번 «init» 을 보낸다(연결할 때마다 다시) ──
+    $('oledLabel').textContent = T.oled; $('oledSend').textContent = T.oledSend; $('oledClear').textContent = T.oledClear;
+    $('oledHint').textContent = T.oledHint; $('oledText').placeholder = T.oledPh;
+    $('neoLabel').textContent = T.neo; $('neoOn').textContent = T.neoOn; $('neoOff').textContent = T.neoOff;
+    function showNeoPin () { $('neoPinText').textContent = T.neoPin.replace('{pin}', car.neoPin); }
+    showNeoPin();
+    var OLED_KEY = STORE + 'Oled';
+    try { var ot = localStorage.getItem(OLED_KEY); if (ot) $('oledType').value = ot; } catch (e) {}
+    $('oledType').onchange = function () { oledReady = false; try { localStorage.setItem(OLED_KEY, this.value); } catch (e) {} };
+    function linked () { if (rx) return true; setStatus(T.needLink, 'bad'); return false; }
+    function sendOled (text) {
+        if (!linked()) return;
+        lines(PhoneCar.oledLines(text, oledReady ? '' : $('oledType').value));
+        oledReady = true;
+    }
+    $('oledSend').onclick = function () { sendOled($('oledText').value); $('oledText').blur(); };
+    $('oledText').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('oledSend').onclick(); } });
+    $('oledClear').onclick = function () { $('oledText').value = ''; sendOled(''); };
+    function neo (line) {
+        if (!linked()) return;
+        var out = neoReady ? [] : PhoneCar.neoStart(car.neoPin, car.neoCount);
+        neoReady = true;
+        lines(out.concat([line]));
+    }
+    var neoTimer = null;
+    function neoColorNow () { neoTimer = null; neo(PhoneCar.neoFill(car.neoPin, $('neoColor').value)); }
+    $('neoColor').addEventListener('input', function () { if (!neoTimer) neoTimer = setTimeout(neoColorNow, 150); }); // 끌 때 명령이 쏟아지지 않게
+    $('neoColor').addEventListener('change', neoColorNow);
+    $('neoOn').onclick = neoColorNow;
+    $('neoOff').onclick = function () { if (neoTimer) { clearTimeout(neoTimer); neoTimer = null; } neo(PhoneCar.neoOff(car.neoPin)); };
+
+    // ── 편집 화면 ── 칸을 고치면 바로 저장하고 바로 쓴다. 바퀴는 열 때 한 번 세운다
+    function keep () {
+        useEdit(edit); neoReady = false; showButtons(); showNeoPin();
+        try { localStorage.setItem(EDIT_KEY, JSON.stringify(edit)); } catch (e) {}
+    }
+    function make (tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) { e.textContent = text; e.dir = 'auto'; } return e; }
+    function draw () {
+        var body = $('edBody'), at = body.scrollTop, stay = document.activeElement && document.activeElement.id;
+        body.textContent = '';
+        body.appendChild(make('div', 'hint', T.edHint));
+        var n = 0;
+        function card (title) { var c = make('section', 'card'); c.appendChild(make('h2', '', title)); body.appendChild(c); return c; }
+        // of()[k] 를 고치는 칸 하나(저장할 때마다 값 묶음이 새로 만들어져 그때그때 찾는다). opt = {num: [가장 작은, 가장 큰]} · {pick: [[값, 글]…]} · {check: true} · {max: 글자 수}
+        function field (c, label, of, k, opt) {
+            var row = make('label', 'field'), el;
+            row.appendChild(make('span', '', label));
+            if (opt.pick) {
+                el = document.createElement('select');
+                opt.pick.forEach(function (p) { var i = document.createElement('option'); i.value = p[0]; i.textContent = p[1]; el.appendChild(i); });
+                el.value = String(of()[k]);
+                el.onchange = function () { of()[k] = opt.num ? Number(el.value) : el.value; keep(); draw(); };
+            } else if (opt.check) {
+                el = document.createElement('input'); el.type = 'checkbox'; el.checked = !!of()[k];
+                el.onchange = function () { of()[k] = el.checked ? 1 : 0; keep(); };
+            } else {
+                el = document.createElement('input'); el.type = opt.num ? 'number' : 'text'; el.value = of()[k]; el.autocomplete = 'off';
+                if (opt.num) { el.inputMode = 'numeric'; el.min = opt.num[0]; el.max = opt.num[1]; } else { el.maxLength = opt.max; el.dir = 'auto'; el.autocapitalize = 'off'; el.spellcheck = false; if (opt.ph) el.placeholder = opt.ph; }
+                // 다 적고 칸을 떠날 때 쓸 수 있는 값으로 맞춘다. 화면을 다시 그리지 않는다 — 떠나며 누른 단추가 사라진다
+                el.onchange = function () { of()[k] = el.value; keep(); el.value = of()[k]; };
+            }
+            el.id = 'f' + (n++);
+            row.appendChild(el); c.appendChild(row);
+        }
+        // 핀 칸 — 쓸 수 있는 핀이 정해진 보드는 그 핀만 고르게 한다
+        var pinOpt = board.pins ? {num: true, pick: board.pins.map(function (p) { return [p, p]; })} : {num: [0, 20]};
+        var j = edit.joy, J = function () { return edit.joy; }, c = card(T.edJoy), names = {fwd: T.edFwd, back: T.edBack, left: T.edLeft, right: T.edRight, stop: T.stop};
+        field(c, T.edMode, J, 'mode', {pick: [['car', T.edModeCar], ['text', T.edModeText]]});
+        if (j.mode === 'text') PhoneCar.WAYS.forEach(function (w) { field(c, names[w], function () { return edit.joy.say; }, w, {max: 60}); });
+        else {
+            c.appendChild(make('div', 'hint', T.edPower));
+            PhoneCar.WAYS.slice(0, 4).forEach(function (w) { field(c, names[w], J, w, {num: [0, 100]}); });
+        }
+        field(c, T.edFlipY, J, 'flipY', {check: true}); field(c, T.edFlipX, J, 'flipX', {check: true});
+        if (j.mode === 'text') c.appendChild(make('div', 'hint', T.edTextHint));
+        edit.btn.forEach(function (b, i) {
+            var B = function () { return edit.btn[i]; }, c = card(i ? T.edBtn.replace('{n}', i + 1) : T.edBtn.replace('{n}', 1) + ' · ' + T.horn);
+            field(c, T.edName, B, 'name', {max: 12, ph: i ? T.edNamePh : T.horn});
+            field(c, T.edDo, B, 'do', {pick: [['tone', T.edTone], ['servo', T.edServo], ['pin', T.edPin], ['text', T.edText]]});
+            if (b.do === 'tone') { field(c, T.edHz, B, 'hz', {num: [50, 5000]}); field(c, T.edMs, B, 'ms', {num: [20, 5000]}); if (board.buzz) field(c, T.edPinNo, B, 'buzz', pinOpt); }
+            if (b.do === 'servo' || b.do === 'pin') field(c, T.edPinNo, B, 'pin', pinOpt);
+            if (b.do === 'servo') field(c, T.edDeg, B, 'deg', {num: [0, 360]});
+            if (b.do === 'pin') field(c, T.edPin, B, 'on', {num: [0, 1], pick: [[1, T.neoOn], [0, T.neoOff]]});
+            if (b.do === 'text') field(c, T.edSendText, B, 'text', {max: 60});
+            var go = make('button', 'small', T.edTry); go.onclick = function () { press(edit.btn[i]); }; c.appendChild(go);
+        });
+        if (car.kind !== 'dc' && j.mode === 'car') { // DC 모터는 핀이 아니라 모터 드라이버로 돈다
+            var PIN = function () { return edit.car.pin; }, MID = function () { return edit.car.mid; };
+            c = card(T.edWheels);
+            field(c, T.edPinL, PIN, 0, pinOpt); field(c, T.edPinR, PIN, 1, pinOpt);
+            field(c, T.edMidL, MID, 0, {num: [500, 5000]}); field(c, T.edMidR, MID, 1, {num: [500, 5000]});
+            c.appendChild(make('div', 'hint', T.edWheelHint));
+        }
+        var N = function () { return edit.neo; };
+        c = card(T.neo);
+        field(c, T.edPinNo, N, 'pin', pinOpt); field(c, T.edCount, N, 'count', {num: [1, 255]});
+        body.scrollTop = at;
+        if (stay && $(stay)) $(stay).focus();
+    }
+    $('edit').textContent = T.edit; $('edTitle').textContent = T.edTitle; $('edReset').textContent = T.edReset; $('edDone').textContent = T.edDone;
+    $('edit').onclick = function () { stopNow(); draw(); $('editor').className = 'on'; };
+    $('edDone').onclick = function () { if (document.activeElement) document.activeElement.blur(); $('editor').className = ''; lastKey = ''; };
+    $('edReset').onclick = function () { if (!window.confirm(T.edResetAsk)) return; edit = null; keep(); draw(); };
+
+    // ── 조이스틱 ──
+    var pad = $('pad'), knob = $('knob'), grab = null;
+    function placeKnob (x, y) { knob.style.transform = 'translate(' + (x * 100) + '%,' + (-y * 100) + '%)'; }
+    function move (e) {
+        var r = pad.getBoundingClientRect();
+        var half = r.width / 2;
+        var x = (e.clientX - r.left - half) / half, y = -(e.clientY - r.top - half) / half;
+        var len = Math.sqrt(x * x + y * y);
+        if (len > 1) { x /= len; y /= len; }
+        joy.x = x; joy.y = y; joy.held = true;
+        placeKnob(x, y);
+    }
+    pad.addEventListener('pointerdown', function (e) { if (!rx) return; grab = e.pointerId; pad.setPointerCapture(grab); move(e); });
+    pad.addEventListener('pointermove', function (e) { if (e.pointerId === grab) move(e); });
+    function release (e) { if (e.pointerId !== grab) return; grab = null; stopNow(); }
+    pad.addEventListener('pointerup', release);
+    pad.addEventListener('pointercancel', release);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) stopNow(); });
+    window.addEventListener('pagehide', stopNow);
+
+    // 아이폰·아이패드(iPadOS 는 맥처럼 보인다)에서 블루투스가 없으면 = 크롬·사파리 → Bluefy 안내. 안드로이드 크롬은 그냥 연결 단추
+    var IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    $('bluefy').textContent = T.bluefy; $('copy').textContent = T.copy; $('iosText').textContent = T.ios;
+    $('copy').onclick = function () {
+        var done = function () { $('iosText').textContent = T.copied; };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(location.href).then(done, function () { window.prompt(T.copy, location.href); });
+        else window.prompt(T.copy, location.href);
+    };
+    setButton();
+    if (navigator.bluetooth) setStatus(T.idle);
+    else if (IOS) { $('ios').style.display = 'block'; $('connect').style.display = 'none'; setStatus(''); }
+    else setStatus(T.noBle, 'bad');
+});
+</script>
+</body>
+</html>

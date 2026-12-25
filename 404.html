@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ko">
+<!--
+  없는 주소에 보여 주는 페이지. 2026-11-23
+  ★이 파일이 사이트 맨 위에 있어야 Cloudflare Pages 가 없는 주소에 «진짜 404» 를 준다.
+    없으면 한 페이지짜리 앱으로 보고 어느 주소에나 첫 화면(index.html)을 200 으로 돌려준다 →
+    «우리 서버에 없으면 다른 곳에서 받기» 코드(모델·wasm)가 그 HTML 을 파일로 읽으려다 실패한다.
+  편집기 코드를 싣지 않는다(작게 · 빨리).
+-->
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>페이지를 찾을 수 없습니다 - 브릭셀AI</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; background: #f4fbfd; color: #1f3a44; }
+    main { text-align: center; padding: 24px; }
+    h1 { font-size: 22px; margin: 0 0 8px; }
+    p { margin: 4px 0; color: #4a6670; }
+    a { display: inline-block; margin-top: 18px; padding: 10px 22px; border-radius: 8px;
+      background: #0fa3bf; color: #fff; text-decoration: none; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 id="t">페이지를 찾을 수 없어요</h1>
+    <p id="b">주소가 바뀌었거나 없는 파일이에요.</p>
+    <a id="o" href="/">브릭셀AI 열기</a>
+  </main>
+  <script>
+    // 브라우저 언어로 바꿔 보여 준다(편집기와 같은 80개 언어 · 없으면 영어). 표는 번역 작업 도구가 채운다 —
+    // scratch-l10n/i18n-tools/jobs/full_20261222/apply.js (2026-12-22)
+    (function () {
+      var T = /*T404*/{"ko":["페이지를 찾을 수 없어요","주소가 바뀌었거나 없는 파일이에요.","브릭셀AI 열기"],"en":["Page not found","The address has changed or the file does not exist.","Open BrixelAI"],"es":["Página no encontrada","La dirección ha cambiado o el archivo no existe.","Abrir BrixelAI"],"es-419":["Página no encontrada","La dirección cambió o el archivo no existe.","Abrir BrixelAI"],"pt":["Página não encontrada","O endereço mudou ou o ficheiro não existe.","Abrir BrixelAI"],"pt-br":["Página não encontrada","O endereço mudou ou o arquivo não existe.","Abrir BrixelAI"],"gl":["Non se atopou a páxina","O enderezo cambiou ou o ficheiro non existe.","Abrir BrixelAI"],"ast":["Nun s'atopó la páxina","La direición camudó o'l ficheru nun esiste.","Abrir BrixelAI"],"an":["No s'ha trobau a pachina","L'adreza ha cambiau u o fichero no existe.","Ubrir BrixelAI"],"oc":["Pagina pas trobada","L'adreça a cambiat o lo fichièr existís pas.","Dobrir BrixelAI"],"ca":["No s'ha trobat la pàgina","L'adreça ha canviat o el fitxer no existeix.","Obre BrixelAI"],"fr":["Page introuvable","L'adresse a changé ou le fichier n'existe pas.","Ouvrir BrixelAI"],"it":["Pagina non trovata","L'indirizzo è cambiato o il file non esiste.","Apri BrixelAI"],"ro":["Pagina nu a fost găsită","Adresa s-a schimbat sau fișierul nu există.","Deschide BrixelAI"],"eu":["Ez da orria aurkitu","Helbidea aldatu da edo fitxategia ez dago.","Ireki BrixelAI"],"eo":["Paĝo ne trovita","La adreso ŝanĝiĝis aŭ la dosiero ne ekzistas.","Malfermi BrixelAI"],"ht":["Nou pa jwenn paj la","Adrès la chanje oswa fichye a pa egziste.","Louvri BrixelAI"],"qu":["P'anqa mana tarisqachu","Direcciónqa tikrakurqan utaq archivo mana kanchu.","BrixelAI ta kichay"],"de":["Seite nicht gefunden","Die Adresse hat sich geändert oder die Datei gibt es nicht.","BrixelAI öffnen"],"nl":["Pagina niet gevonden","Het adres is veranderd of het bestand bestaat niet.","BrixelAI openen"],"fy":["Side net fûn","It adres is feroare of it bestân bestiet net.","BrixelAI iepenje"],"af":["Bladsy nie gevind nie","Die adres het verander of die lêer bestaan nie.","Maak BrixelAI oop"],"da":["Siden blev ikke fundet","Adressen er ændret, eller filen findes ikke.","Åbn BrixelAI"],"nb":["Fant ikke siden","Adressen er endret, eller filen finnes ikke.","Åpne BrixelAI"],"nn":["Fann ikkje sida","Adressa er endra, eller fila finst ikkje.","Opne BrixelAI"],"sv":["Sidan hittades inte","Adressen har ändrats eller så finns inte filen.","Öppna BrixelAI"],"is":["Síðan fannst ekki","Slóðin hefur breyst eða skráin er ekki til.","Opna BrixelAI"],"ru":["Страница не найдена","Адрес изменился или такого файла нет.","Открыть BrixelAI"],"uk":["Сторінку не знайдено","Адреса змінилася або такого файла немає.","Відкрити BrixelAI"],"be":["Старонка не знойдзена","Адрас змяніўся або такога файла няма.","Адкрыць BrixelAI"],"bg":["Страницата не е намерена","Адресът е променен или файлът не съществува.","Отвори BrixelAI"],"sr":["Страница није пронађена","Адреса је промењена или датотека не постоји.","Отвори BrixelAI"],"mn":["Хуудас олдсонгүй","Хаяг өөрчлөгдсөн эсвэл ийм файл байхгүй.","BrixelAI-г нээх"],"kk":["Бет табылмады","Мекенжай өзгерген немесе мұндай файл жоқ.","BrixelAI ашу"],"pl":["Nie znaleziono strony","Adres się zmienił lub plik nie istnieje.","Otwórz BrixelAI"],"cs":["Stránka nenalezena","Adresa se změnila nebo soubor neexistuje.","Otevřít BrixelAI"],"sk":["Stránka sa nenašla","Adresa sa zmenila alebo súbor neexistuje.","Otvoriť BrixelAI"],"sl":["Stran ni najdena","Naslov se je spremenil ali datoteka ne obstaja.","Odpri BrixelAI"],"hr":["Stranica nije pronađena","Adresa se promijenila ili datoteka ne postoji.","Otvori BrixelAI"],"hu":["Az oldal nem található","A cím megváltozott, vagy a fájl nem létezik.","BrixelAI megnyitása"],"lt":["Puslapis nerastas","Adresas pasikeitė arba tokio failo nėra.","Atidaryti BrixelAI"],"lv":["Lapa nav atrasta","Adrese ir mainījusies vai fails neeksistē.","Atvērt BrixelAI"],"fi":["Sivua ei löydy","Osoite on muuttunut tai tiedostoa ei ole.","Avaa BrixelAI"],"et":["Lehte ei leitud","Aadress on muutunud või faili pole olemas.","Ava BrixelAI"],"tr":["Sayfa bulunamadı","Adres değişmiş ya da böyle bir dosya yok.","BrixelAI'yi aç"],"az":["Səhifə tapılmadı","Ünvan dəyişib və ya belə fayl yoxdur.","BrixelAI-ni aç"],"uz":["Sahifa topilmadi","Manzil o‘zgargan yoki bunday fayl yo‘q.","BrixelAI ni ochish"],"ku":["Rûpel nehat dîtin","Navnîşan hatiye guhertin an pel tune ye.","BrixelAI veke"],"ga":["Níor aimsíodh an leathanach","Tá an seoladh athraithe nó níl an comhad ann.","Oscail BrixelAI"],"gd":["Cha deach an duilleag a lorg","Tha an seòladh air atharrachadh no chan eil am faidhle ann.","Fosgail BrixelAI"],"cy":["Ni chafwyd hyd i’r dudalen","Mae’r cyfeiriad wedi newid neu nid yw’r ffeil yn bodoli.","Agor BrixelAI"],"ja":["ページが見つかりません","アドレスが変わったか、ファイルがありません。","BrixelAIを開く"],"ja-Hira":["ページが みつからないよ","アドレスが かわったか、ファイルが ないよ。","BrixelAIを ひらく"],"zh-cn":["找不到页面","网址变了，或者文件不存在。","打开 BrixelAI"],"zh-tw":["找不到網頁","網址已變更，或檔案不存在。","開啟 BrixelAI"],"vi":["Không tìm thấy trang","Địa chỉ đã đổi hoặc tệp không tồn tại.","Mở BrixelAI"],"id":["Halaman tidak ditemukan","Alamatnya sudah berubah atau berkasnya tidak ada.","Buka BrixelAI"],"ar":["الصفحة غير موجودة","تغيّر العنوان أو أن الملف غير موجود.","افتح BrixelAI"],"fa":["صفحه پیدا نشد","نشانی عوض شده یا این فایل وجود ندارد.","باز کردن BrixelAI"],"he":["הדף לא נמצא","הכתובת השתנתה או שהקובץ לא קיים.","פתיחת BrixelAI"],"ckb":["پەڕەکە نەدۆزرایەوە","ناونیشانەکە گۆڕاوە یان ئەو فایلە بوونی نییە.","کردنەوەی BrixelAI"],"hi":["पेज नहीं मिला","पता बदल गया है या यह फ़ाइल मौजूद नहीं है।","BrixelAI खोलें"],"bn":["পাতা পাওয়া যায়নি","ঠিকানা বদলে গেছে বা ফাইলটি নেই।","BrixelAI খোলো"],"or":["ପୃଷ୍ଠା ମିଳିଲା ନାହିଁ","ଠିକଣା ବଦଳିଛି କିମ୍ବା ଫାଇଲ୍ ନାହିଁ।","BrixelAI ଖୋଲନ୍ତୁ"],"th":["ไม่พบหน้านี้","ที่อยู่เปลี่ยนไปแล้วหรือไม่มีไฟล์นี้","เปิด BrixelAI"],"km":["រកមិនឃើញទំព័រ","អាសយដ្ឋានបានប្ដូរ ឬគ្មានឯកសារនេះ។","បើក BrixelAI"],"am":["ገጹ አልተገኘም","አድራሻው ተቀይሯል ወይም ፋይሉ የለም።","BrixelAIን ክፈት"],"ka":["გვერდი ვერ მოიძებნა","მისამართი შეიცვალა ან ასეთი ფაილი არ არის.","BrixelAI-ის გახსნა"],"hy":["Էջը չի գտնվել","Հասցեն փոխվել է կամ այդպիսի ֆայլ չկա։","Բացել BrixelAI-ը"],"el":["Η σελίδα δεν βρέθηκε","Η διεύθυνση άλλαξε ή το αρχείο δεν υπάρχει.","Άνοιγμα BrixelAI"],"sw":["Ukurasa haukupatikana","Anwani imebadilika au faili hiyo haipo.","Fungua BrixelAI"],"ha":["Ba a sami shafin ba","Adireshin ya canja ko fayil ɗin babu shi.","Buɗe BrixelAI"],"xh":["Iphepha alifumanekanga","Idilesi itshintshile okanye ifayile ayikho.","Vula i-BrixelAI"],"zu":["Ikhasi alitholakali","Ikheli lishintshile noma ifayela alikho.","Vula i-BrixelAI"],"nso":["Letlakala ga le a hwetšwa","Aterese e fetogile goba faele ga e gona.","Bula BrixelAI"],"tn":["Tsebe ga e a bonwa","Aterese e fetogile kgotsa faele ga e yo.","Bula BrixelAI"],"mi":["Kāore i kitea te whārangi","Kua huri te wāhitau, kāore rānei te kōnae e tīariari ana.","Whakatuwheratia BrixelAI"],"fil":["Hindi nahanap ang page","Nagbago ang address o wala ang file.","Buksan ang BrixelAI"],"ab":["Адаҟьа ԥшаам","Аадрес аԥсахуп, ма афаил ыҟам.","BrixelAI аартра"],"rap":["Kai rovaʾa te página","Ko kamiare a te dirección, o ina he ai te parau hapaʾo.","Iriti te BrixelAI"]}/*END*/;
+      var list = navigator.languages || [navigator.language || 'en'];
+      var alias = {no: 'nb', iw: 'he', 'in': 'id', tl: 'fil', zh: 'zh-cn', 'zh-hant': 'zh-tw', 'zh-hk': 'zh-tw'};
+      var code = 'en';
+      for (var i = 0; i < list.length; i++) {
+        var l = String(list[i]).toLowerCase();
+        var hit = [l, alias[l], l.split('-')[0], alias[l.split('-')[0]]].filter(function (c) { return c && T[c]; })[0];
+        if (hit) { code = hit; break; }
+      }
+      var m = T[code];
+      if (!m) return;
+      document.documentElement.lang = code;
+      if (/^(ar|ckb|fa|he)$/.test(code)) document.documentElement.dir = 'rtl';
+      document.title = m[0] + ' - BrixelAI';
+      document.getElementById('t').textContent = m[0];
+      document.getElementById('b').textContent = m[1];
+      document.getElementById('o').textContent = m[2];
+    })();
+  </script>
+</body>
+</html>
