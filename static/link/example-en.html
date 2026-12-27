@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Example page linked to BrixelAI</title>
+<style>
+body { margin: 0 auto; max-width: 440px; padding: 20px; font: 16px/1.6 "Malgun Gothic", system-ui, sans-serif; color: #1b2330; background: #fff; }
+h1 { margin: 0; font-size: 20px; }
+h2 { margin: 32px 0 0; font-size: 17px; }
+#status { margin: 4px 0 20px; color: #4a5568; }
+.buttons { display: flex; gap: 8px; }
+button { flex: 1; padding: 14px 0; border: 0; border-radius: 8px; background: #6A4FB6; color: #fff; font: inherit; font-weight: bold; cursor: pointer; }
+button:hover { background: #5A41A0; }
+button:active { background: #4B3589; }
+label { display: block; margin-top: 20px; }
+input { width: 100%; margin: 4px 0 0; accent-color: #6A4FB6; }
+pre { margin: 4px 0 0; padding: 10px; border-radius: 6px; background: #f1eff8; font: 13px/1.5 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+p { margin: 14px 0 0; }
+</style>
+</head>
+<body>
+<h1>Example page linked to BrixelAI</h1>
+<p id="status">Linking to BrixelAI.</p>
+
+<div class="buttons">
+<button onclick="brixel.send('go')">go</button>
+<button onclick="brixel.send('stop')">stop</button>
+<button onclick="brixel.send('horn')">horn</button>
+</div>
+
+<label>speed <b id="speed">50</b>
+<input type="range" min="0" max="100" value="50" oninput="speed.textContent = this.value; brixel.send('speed', this.value)">
+</label>
+
+<p>Score sent by BrixelAI: <b id="score">none yet</b></p>
+
+<h2>Add this to your own page</h2>
+<p>Put this line just before &lt;/body&gt;.</p>
+<pre>&lt;script src="https://ai.brixel.kr/static/link/brixel-page.js"&gt;&lt;/script&gt;</pre>
+<p>Give each button and slider a name to send. That name is the "topic" in the blocks.</p>
+<pre>&lt;button onclick="brixel.send('go')"&gt;go&lt;/button&gt;
+&lt;input type="range" oninput="brixel.send('speed', this.value)"&gt;</pre>
+<p>Receive values sent by BrixelAI like this.</p>
+<pre>&lt;b id="score"&gt;&lt;/b&gt;
+&lt;script&gt;
+brixel.on('score', function (value) {
+  document.getElementById('score').textContent = value;
+});
+&lt;/script&gt;</pre>
+<p>To open the page on a phone, add ?room=yourroom to the address and use the same name in the "set room name" block. Values then pass through a public server, so do not send names, phone numbers or other personal information.</p>
+
+<script src="brixel-page.js"></script>
+<script>
+var words = {"connecting":"Linking to BrixelAI.","connected":"Linked. Try the buttons.","alone":"Not linked. Open this page with the \"open web page\" block in BrixelAI, or add ?room=yourroom to the address."};
+function showStatus () {
+    document.getElementById('status').textContent = words[brixel.status];
+}
+window.addEventListener('brixel-status', showStatus);
+showStatus();
+brixel.on('score', function (value) {
+    document.getElementById('score').textContent = value;
+});
+</script>
+</body>
+</html>

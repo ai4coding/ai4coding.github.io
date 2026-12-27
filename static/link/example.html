@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>브릭셀AI 와 이어지는 예제 페이지</title>
+<style>
+body { margin: 0 auto; max-width: 440px; padding: 20px; font: 16px/1.6 "Malgun Gothic", system-ui, sans-serif; color: #1b2330; background: #fff; }
+h1 { margin: 0; font-size: 20px; }
+h2 { margin: 32px 0 0; font-size: 17px; }
+#status { margin: 4px 0 20px; color: #4a5568; }
+.buttons { display: flex; gap: 8px; }
+button { flex: 1; padding: 14px 0; border: 0; border-radius: 8px; background: #6A4FB6; color: #fff; font: inherit; font-weight: bold; cursor: pointer; }
+button:hover { background: #5A41A0; }
+button:active { background: #4B3589; }
+label { display: block; margin-top: 20px; }
+input { width: 100%; margin: 4px 0 0; accent-color: #6A4FB6; }
+pre { margin: 4px 0 0; padding: 10px; border-radius: 6px; background: #f1eff8; font: 13px/1.5 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+p { margin: 14px 0 0; }
+</style>
+</head>
+<body>
+<h1>브릭셀AI 와 이어지는 예제 페이지</h1>
+<p id="status">브릭셀AI 와 잇는 중이에요.</p>
+
+<div class="buttons">
+<button onclick="brixel.send('출발')">출발</button>
+<button onclick="brixel.send('정지')">정지</button>
+<button onclick="brixel.send('경적')">경적</button>
+</div>
+
+<label>속도 <b id="speed">50</b>
+<input type="range" min="0" max="100" value="50" oninput="speed.textContent = this.value; brixel.send('속도', this.value)">
+</label>
+
+<p>브릭셀AI 가 보낸 점수: <b id="score">아직 없음</b></p>
+
+<h2>내 페이지에 넣는 법</h2>
+<p>페이지의 &lt;/body&gt; 바로 앞에 이 줄을 넣습니다.</p>
+<pre>&lt;script src="https://ai.brixel.kr/static/link/brixel-page.js"&gt;&lt;/script&gt;</pre>
+<p>버튼과 막대에 보낼 이름을 적습니다. 이 이름이 블록의 «주제» 입니다.</p>
+<pre>&lt;button onclick="brixel.send('출발')"&gt;출발&lt;/button&gt;
+&lt;input type="range" oninput="brixel.send('속도', this.value)"&gt;</pre>
+<p>브릭셀AI 가 보낸 값은 이렇게 받습니다.</p>
+<pre>&lt;b id="score"&gt;&lt;/b&gt;
+&lt;script&gt;
+brixel.on('점수', function (값) {
+  document.getElementById('score').textContent = 값;
+});
+&lt;/script&gt;</pre>
+<p>핸드폰에서 따로 열 때는 주소 끝에 ?room=방이름 을 붙이고, 작품의 「방 이름을 … (으)로 정하기」 에 같은 이름을 적습니다. 이때는 공개 서버를 지나므로 이름·전화번호 같은 개인 정보는 보내지 마세요.</p>
+
+<script src="brixel-page.js"></script>
+<script>
+var words = {"connecting":"브릭셀AI 와 잇는 중이에요.","connected":"이어졌어요. 버튼을 눌러 보세요.","alone":"이어지지 않았어요. 브릭셀AI 의 「웹페이지 … 열기」 블록으로 열거나, 주소 끝에 ?room=방이름 을 붙여 여세요."};
+function showStatus () {
+    document.getElementById('status').textContent = words[brixel.status];
+}
+window.addEventListener('brixel-status', showStatus);
+showStatus();
+brixel.on('점수', function (값) {
+    document.getElementById('score').textContent = 값;
+});
+</script>
+</body>
+</html>
